@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI To-Do List</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #fce4ec; /* Light pink background */
+            transition: background-color 0.3s ease-in-out;
+        }
+        .container {
+            max-width: 600px;
+            margin: 2rem auto;
+            padding: 1.5rem;
+            background-color: white;
+            border-radius: 1rem;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+            transition: transform 0.3s ease-in-out;
+        }
+        .task-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0.75rem 1rem;
+            border-radius: 0.5rem;
+            background-color: #f9fafb;
+            margin-bottom: 0.75rem;
+            transition: all 0.2s ease-in-out;
+            flex-wrap: wrap;
+        }
+        .task-item:hover {
+            transform: scale(1.02);
+            background-color: #f3f4f6;
+        }
+        .task-text {
+            flex-grow: 1;
+            margin-right: 1rem;
+            transition: color 0.3s ease-in-out;
+            word-break: break-word;
+        }
+        .task-completed .task-text {
+            text-decoration: line-through;
+            color: #9ca3af;
+        }
+        .timestamps {
+            font-size: 0.75rem;
+            color: #6b7280;
+            margin-top: 0.25rem;
+            width: 100%;
+            text-align: right;
+        }
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            overflow: auto;
+            background-color: rgba(0, 0, 0, 0.4);
+            backdrop-filter: blur(5px);
+            -webkit-backdrop-filter: blur(5px);
+            justify-content: center;
+            align-items: center;
+        }
+        .modal-content {
+            background-color: #fff;
+            padding: 1.5rem;
+            border-radius: 1rem;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+            max-width: 400px;
+            text-align: center;
+            animation: fadeIn 0.3s ease-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        #due-date-input::-webkit-calendar-picker-indicator {
+            background: none;
+            cursor: pointer;
+            width: 20px;
+            height: 20px;
+            display: inline-block;
+            vertical-align: middle;
+            background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>');
+            background-size: contain;
+            background-repeat: no-repeat;
+        }
+    </style>
+</head>
+<body class="bg-pink-100 flex items-center justify-center min-h-screen p-4">
+
+    <div class="container" id="auth-container">
+        <h1 class="text-3xl font-bold text-center text-gray-800 mb-6">Sign In / Sign Up</h1>
+        <form id="auth-form" class="space-y-4">
+            <div>
+                <input type="email" id="email-input" placeholder="Email" required
+                       class="w-full p-3 rounded-lg border-2 border-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors duration-200">
+            </div>
+            <div>
+                <input type="password" id="password-input" placeholder="Password" required
+                       class="w-full p-3 rounded-lg border-2 border-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors duration-200">
+            </div>
+            <div class="flex flex-col sm:flex-row space-y-2 sm:space-y-0 sm:space-x-2">
+                <button type="button" id="signin-btn"
+                        class="w-full px-6 py-3 bg-blue-600 text-white rounded-lg font-semibold hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition-transform transform hover:scale-105">
+                    Sign In
+                </button>
+                <button type="button" id="signup-btn"
+                        class="w-full px-6 py-3 bg-gray-400 text-white rounded-lg font-semibold hover:bg-gray-500 focus:outline-none focus:ring-2 focus:ring-gray-500 focus:ring-offset-2 transition-transform transform hover:scale-105">
+                    Sign Up
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <div class="container hidden" id="main-app">
+        <h1 class="text-3xl font-bold text-center text-gray-800 mb-6">AI To-Do List</h1>
+        <div class="flex justify-between items-center mb-4">
+            <button id="toggle-list-btn"
+                    class="px-4 py-2 bg-blue-600 text-white rounded-lg font-semibold hover:bg-blue-700 transition-colors">
+                Switch to Shared Public List
+            </button>
+            <button id="signout-btn"
+                    class="px-4 py-2 bg-red-600 text-white rounded-lg font-semibold hover:bg-red-700 transition-colors">
+                Log Out
+            </button>
+        </div>
+        <div class="flex flex-col sm:flex-row items-center mb-6 space-y-2 sm:space-y-0 sm:space-x-2">
+            <input type="text" id="task-input" placeholder="Add a new task..."
+                   class="w-full p-3 rounded-lg border-2 border-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors duration-200">
+            <input type="datetime-local" id="due-date-input"
+                   class="w-full sm:w-auto p-3 rounded-lg border-2 border-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors duration-200 cursor-pointer">
+            <button id="add-task-btn"
+                    class="w-full sm:w-auto px-6 py-3 bg-blue-600 text-white rounded-lg font-semibold hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition-transform transform hover:scale-105">
+                Add
+            </button>
+        </div>
+
+        <div id="tasks-container">
+            <!-- Tasks will be rendered here dynamically -->
+        </div>
+        
+        <p id="user-info" class="text-center text-sm text-gray-500 mt-4"></p>
+    </div>
+
+    <!-- Modal for messages -->
+    <div id="modal" class="modal">
+        <div class="modal-content">
+            <p id="modal-text" class="text-lg font-medium text-gray-700"></p>
+            <button id="modal-close-btn" class="mt-4 px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors">OK</button>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInWithCustomToken, signInAnonymously, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, addDoc, onSnapshot, doc, updateDoc, deleteDoc, query, where } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        
+
+        // Global variables provided by the environment
+        const appId = "1:638759351856:web:87b29f073503a5cfe45ff5";
+        const firebaseConfig = {
+                    apiKey: "AIzaSyC2ySnrkVk82CXn7vbuO73aEvghBWe2-kU",
+                    authDomain: "mydoing-59dd6.firebaseapp.com",
+                    projectId: "mydoing-59dd6",
+                    storageBucket: "mydoing-59dd6.firebasestorage.app",
+                    messagingSenderId: "638759351856",
+                    appId: "1:638759351856:web:87b29f073503a5cfe45ff5",
+                    measurementId: "G-CPWZC421JY"
+                    };
+
+        const initialAuthToken = null;
+
+        // UI Elements
+        const authContainer = document.getElementById('auth-container');
+        const mainApp = document.getElementById('main-app');
+        const emailInput = document.getElementById('email-input');
+        const passwordInput = document.getElementById('password-input');
+        const signinBtn = document.getElementById('signin-btn');
+        const signupBtn = document.getElementById('signup-btn');
+        const signoutBtn = document.getElementById('signout-btn');
+        const taskInput = document.getElementById('task-input');
+        const dueDateInput = document.getElementById('due-date-input');
+        const addTaskBtn = document.getElementById('add-task-btn');
+        const tasksContainer = document.getElementById('tasks-container');
+        const userInfoText = document.getElementById('user-info');
+        const modal = document.getElementById('modal');
+        const modalText = document.getElementById('modal-text');
+        const modalCloseBtn = document.getElementById('modal-close-btn');
+        const toggleListBtn = document.getElementById('toggle-list-btn');
+
+        // Firebase Initialization
+        let db, auth, userId, unsubscribeFromTasks;
+        let isSharedList = false;
+        
+        try {
+            const app = initializeApp(firebaseConfig);
+            db = getFirestore(app);
+            auth = getAuth(app);
+            console.log("Firebase initialized successfully.");
+        } catch (error) {
+            console.error("Error initializing Firebase:", error);
+            showModal('Failed to initialize Firebase. Please try again.');
+        }
+
+        // Authentication State Listener
+        onAuthStateChanged(auth, async (user) => {
+            if (user) {
+                // User is signed in
+                userId = user.uid;
+                userInfoText.textContent = `Your User ID: ${userId}`;
+                authContainer.classList.add('hidden');
+                mainApp.classList.remove('hidden');
+                setupRealtimeListener();
+            } else {
+                // User is signed out
+                userId = null;
+                userInfoText.textContent = '';
+                authContainer.classList.remove('hidden');
+                mainApp.classList.add('hidden');
+                // Clear the tasks display
+                tasksContainer.innerHTML = '';
+                // Unsubscribe from the previous listener if it exists
+                if (unsubscribeFromTasks) {
+                    unsubscribeFromTasks();
+                }
+            }
+        });
+
+        async function handleSignUp() {
+            const email = emailInput.value;
+            const password = passwordInput.value;
+            try {
+                await createUserWithEmailAndPassword(auth, email, password);
+                showModal('Account created successfully! You are now signed in.');
+            } catch (error) {
+                console.error("Error signing up:", error);
+                showModal(error.message);
+            }
+        }
+
+        async function handleSignIn() {
+            const email = emailInput.value;
+            const password = passwordInput.value;
+            try {
+                await signInWithEmailAndPassword(auth, email, password);
+                showModal('Signed in successfully!');
+            } catch (error) {
+                console.error("Error signing in:", error);
+                showModal(error.message);
+            }
+        }
+
+        async function handleSignOut() {
+            try {
+                await signOut(auth);
+                showModal('Signed out successfully!');
+            } catch (error) {
+                console.error("Error signing out:", error);
+                showModal('Failed to sign out. Please try again.');
+            }
+        }
+
+        // Display Modal for messages
+        function showModal(message) {
+            modalText.textContent = message;
+            modal.style.display = 'flex';
+        }
+
+        modalCloseBtn.addEventListener('click', () => {
+            modal.style.display = 'none';
+        });
+
+        window.onclick = function(event) {
+            if (event.target == modal) {
+                modal.style.display = 'none';
+            }
+        }
+
+        // Firestore Operations
+        function getCollectionPath() {
+            if (!userId) {
+                console.error("User ID is not defined.");
+                showModal("User session not found. Please refresh the page.");
+                return null;
+            }
+            return isSharedList ? `/artifacts/${appId}/public/data/shared_tasks` : `/artifacts/${appId}/users/${userId}/tasks`;
+        }
+
+        async function addTask() {
+            const taskText = taskInput.value.trim();
+            const dueDate = dueDateInput.value;
+
+            if (taskText === '') {
+                showModal("Task cannot be empty.");
+                return;
+            }
+
+            const path = getCollectionPath();
+            if (!path) return;
+
+            try {
+                const docRef = await addDoc(collection(db, path), {
+                    text: taskText,
+                    completed: false,
+                    createdAt: new Date(),
+                    dueDateTime: dueDate ? new Date(dueDate) : null,
+                    creatorId: userId
+                });
+                console.log("Document written with ID: ", docRef.id);
+                taskInput.value = '';
+                dueDateInput.value = ''; // Clear the date input
+            } catch (error) {
+                console.error("Error adding document: ", error);
+                showModal("Failed to add task. Please try again.");
+            }
+        }
+
+        function updateTask(taskId, completed) {
+            const path = getCollectionPath();
+            if (!path) return;
+            try {
+                const taskRef = doc(db, path, taskId);
+                updateDoc(taskRef, {
+                    completed: completed
+                });
+                console.log("Task updated successfully.");
+            } catch (error) {
+                console.error("Error updating document:", error);
+                showModal("Failed to update task status.");
+            }
+        }
+
+        function deleteTask(taskId) {
+            const path = getCollectionPath();
+            if (!path) return;
+            try {
+                const taskRef = doc(db, path, taskId);
+                deleteDoc(taskRef);
+                console.log("Task deleted successfully.");
+            } catch (error) {
+                console.error("Error deleting document:", error);
+                showModal("Failed to delete task.");
+            }
+        }
+
+        // UI Event Listeners
+        signinBtn.addEventListener('click', handleSignIn);
+        signupBtn.addEventListener('click', handleSignUp);
+        signoutBtn.addEventListener('click', handleSignOut);
+        addTaskBtn.addEventListener('click', addTask);
+        taskInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                addTask();
+            }
+        });
+
+        toggleListBtn.addEventListener('click', () => {
+            isSharedList = !isSharedList;
+            toggleListBtn.textContent = isSharedList ? 'Switch to My Private List' : 'Switch to Shared Public List';
+            setupRealtimeListener();
+        });
+
+        // Render tasks from Firestore
+        function renderTasks(tasks) {
+            tasksContainer.innerHTML = '';
+            // Sort tasks by creation date
+            const sortedTasks = tasks.sort((a, b) => a.createdAt.toDate() - b.createdAt.toDate());
+
+            if (sortedTasks.length === 0) {
+                tasksContainer.innerHTML = '<p class="text-center text-gray-500 mt-8">No tasks yet. Add one above!</p>';
+            }
+
+            sortedTasks.forEach(task => {
+                const taskItem = document.createElement('div');
+                taskItem.className = `task-item shadow-sm ${task.completed ? 'task-completed' : ''}`;
+                
+                const createdAtDate = task.createdAt ? new Date(task.createdAt.seconds * 1000) : null;
+                const createdTimeFormatted = createdAtDate ? createdAtDate.toLocaleString() : 'N/A';
+
+                const dueDateTime = task.dueDateTime ? new Date(task.dueDateTime.seconds * 1000) : null;
+                const dueTimeFormatted = dueDateTime ? dueDateTime.toLocaleString() : 'Not set';
+                
+                const creatorTextElement = isSharedList ? `<span class="text-xs text-gray-400">Created by: ${task.creatorId}</span>` : '';
+
+                taskItem.innerHTML = `
+                    <div class="flex-grow">
+                        <span class="task-text text-gray-700 text-lg">${task.text}</span>
+                        <div class="timestamps flex justify-between">
+                            <span class="text-xs text-gray-400">Created: ${createdTimeFormatted}</span>
+                            <span class="text-xs text-gray-400">Due: ${dueTimeFormatted}</span>
+                        </div>
+                        ${creatorTextElement}
+                    </div>
+                    <div class="flex items-center space-x-2 flex-shrink-0">
+                        <input type="checkbox" data-id="${task.id}" ${task.completed ? 'checked' : ''} class="w-5 h-5 cursor-pointer text-blue-600 bg-gray-100 rounded border-gray-300 focus:ring-blue-500">
+                        <button data-id="${task.id}" class="delete-btn text-gray-400 hover:text-red-500 transition-colors">
+                            <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
+                                <path fill-rule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm6 0a1 1 0 012 0v6a1 1 0 11-2 0V8z" clip-rule="evenodd"></path>
+                            </svg>
+                        </button>
+                    </div>
+                `;
+                tasksContainer.appendChild(taskItem);
+            });
+            
+            // Add listeners to new elements
+            tasksContainer.querySelectorAll('input[type="checkbox"]').forEach(checkbox => {
+                checkbox.addEventListener('change', (e) => {
+                    updateTask(e.target.dataset.id, e.target.checked);
+                });
+            });
+
+            tasksContainer.querySelectorAll('.delete-btn').forEach(button => {
+                button.addEventListener('click', (e) => {
+                    const taskId = e.currentTarget.dataset.id;
+                    deleteTask(taskId);
+                });
+            });
+        }
+
+        // Real-time Listener
+        function setupRealtimeListener() {
+            const path = getCollectionPath();
+            if (!path) return;
+            const q = collection(db, path);
+            // Check if a listener is already active and unsubscribe from it
+            if (unsubscribeFromTasks) {
+                unsubscribeFromTasks();
+            }
+            unsubscribeFromTasks = onSnapshot(q, (querySnapshot) => {
+                const tasks = [];
+                querySnapshot.forEach((doc) => {
+                    tasks.push({ id: doc.id, ...doc.data() });
+                });
+                renderTasks(tasks);
+            }, (error) => {
+                console.error("Error listening to Firestore:", error);
+                showModal("Could not connect to the database. Please check your network connection.");
+            });
+        }
+        
+        // Initial Sign In with custom token or anonymously if available
+        if (initialAuthToken) {
+            signInWithCustomToken(auth, initialAuthToken).catch(error => {
+                console.error("Initial custom token sign-in failed:", error);
+                signInAnonymously(auth); // Fallback to anonymous sign-in
+            });
+        } else {
+             signInAnonymously(auth);
+        }
+
+    </script>
+</body>
+</html>
